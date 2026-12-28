@@ -47,9 +47,9 @@ struct SwiftPMBuildDescriber {
         // we don't use TemporaryDirectory: we need stable paths to avoid the PIF changing, but
         // TemporaryDirectory includes a random UUID in the path
         // Stable paths also keep Swift Build's incremental state reusable.
-        let temporaryDirectory = root.appending(path: "xtool/.xtool-tmp")
-        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
-        let source = temporaryDirectory.appending(path: "empty.c")
+        let generatedDirectory = ProjectLayout(project: root).generated
+        try FileManager.default.createDirectory(at: generatedDirectory, withIntermediateDirectories: true)
+        let source = generatedDirectory.appending(path: "empty.c")
         try writeGeneratedFile(Data(), to: source)
 
         for product in products {
@@ -127,7 +127,7 @@ struct SwiftPMBuildDescriber {
         let (plist, plistSettings) = try product.infoPlistConfiguration(at: root)
         var settings = plistSettings
         if !plist.isEmpty {
-            let directory = root.appending(path: "xtool/.xtool-tmp/\(product.targetName)")
+            let directory = ProjectLayout(project: root).generated.appending(path: product.targetName)
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let infoPath = directory.appending(path: "Info.plist")
             let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
@@ -184,7 +184,7 @@ struct SwiftPMBuildDescriber {
 
     /// Writes a file that the PIF refers to, unless it's already up to date.
     private func writeGeneratedFile(_ data: Data, to url: URL) throws {
-        // If the file is deleted (e.g. along with the rest of the output directory), the project has to be
+        // If the file is deleted (e.g. along with the rest of the build directory), the project has to be
         // reloaded to generate it again.
         d.inputRecorder?.recordContents(url.path, data: data)
         guard (try? Data(contentsOf: url)) != data else { return }

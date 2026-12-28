@@ -63,7 +63,7 @@ extension ConfiguredBuild {
         var targetLinkerFlags = "$(inherited)"
         var targetSwiftFlags = "$(inherited)"
 
-        let xtoolDir = projectDirectory.appending(path: "xtool")
+        let layout = ProjectLayout(project: projectDirectory)
         // projects can check this to determine that they're being built with xtool
         overrides["XTL_BUILD"] = "YES"
         // if you have a macOS Xcode project with a package dependency, and build in debug
@@ -113,7 +113,7 @@ extension ConfiguredBuild {
         case .release:
             parameters.configurationName = configuration.swiftBuildValue
             parameters.action = "install"
-            overrides["DSTROOT"] = xtoolDir.appending(path: ".xtool-tmp/Install/\(triple)").path
+            overrides["DSTROOT"] = layout.install(triple: triple).path
             overrides["INSTALL_PATH"] = "/"
         }
 
@@ -173,7 +173,7 @@ extension ConfiguredBuild {
 
         var request = SWBBuildRequest()
         request.parameters = parameters
-        request.setDerivedDataPath(XToolProject.derivedDataDirectory(projectDirectory: projectDirectory))
+        request.setArena(layout)
         switch arena {
         case .build: return request
         case .index: return request.withIndexBuildArena()
@@ -182,7 +182,8 @@ extension ConfiguredBuild {
 }
 
 extension SWBBuildRequest {
-    fileprivate mutating func setDerivedDataPath(_ derivedDataPath: URL) {
+    fileprivate mutating func setArena(_ layout: ProjectLayout) {
+        let derivedDataPath = layout.derivedData
         let arenaInfo = SWBArenaInfo(
             derivedDataPath: derivedDataPath.path,
             buildProductsPath: derivedDataPath.appending(path: "Build/Products").path,
@@ -191,7 +192,7 @@ extension SWBBuildRequest {
             indexRegularBuildProductsPath: nil,
             indexRegularBuildIntermediatesPath: nil,
             indexPCHPath: derivedDataPath.path,
-            indexDataStoreFolderPath: derivedDataPath.path,
+            indexDataStoreFolderPath: layout.indexStore.path,
             indexEnableDataStore: parameters.arenaInfo?.indexEnableDataStore ?? false
         )
 

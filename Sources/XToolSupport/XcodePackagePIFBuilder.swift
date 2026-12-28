@@ -24,7 +24,7 @@ struct XcodePackagePIFBuilder {
         @Dependency(\.swiftPMPIFDumper) var dumper
         let dumped = try await dumper.dump(
             dependencies: dependencies,
-            scratchDirectory: XToolProject.derivedDataDirectory(projectDirectory: rootDirectory)
+            scratchDirectory: ProjectLayout(project: rootDirectory).derivedData
                 .appending(path: "SourcePackages"),
             resolvedFile: swiftPMDirectory.appending(path: "Package.resolved"),
             configurationDirectory: swiftPMDirectory.appending(path: "configuration"),

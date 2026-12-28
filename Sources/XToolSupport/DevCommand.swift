@@ -366,6 +366,29 @@ struct DevRunCommand: ProjserverCommand {
     }
 }
 
+struct DevCleanCommand: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "clean",
+        abstract: "Delete the project's build output",
+        discussion: """
+        This makes the next build start from scratch. It also shuts down the project server, which \
+        cancels any commands that are using it.
+
+        Finished products in ./xtool are left alone.
+        """
+    )
+
+    func run() async throws {
+        let directory = d.workingDirectory
+        // the server keeps the project loaded, and relies on its build output
+        try await ProjserverClient(options: ProjserverServerOptions()).shutdown()
+        let layout = ProjectLayout(project: directory)
+        let removedLegacyOutput = layout.removeLegacyBuildOutput()
+        let removedOutput = try ProjectCache(project: directory).clean()
+        d.out.print(removedOutput || removedLegacyOutput ? "Deleted build output" : "Nothing to clean")
+    }
+}
+
 struct DevCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "dev",
@@ -374,6 +397,7 @@ struct DevCommand: AsyncParsableCommand {
             DevXcodeCommand.self,
             DevBuildCommand.self,
             DevRunCommand.self,
+            DevCleanCommand.self,
             DevBSPCommand.self,
         ],
         defaultSubcommand: DevRunCommand.self

@@ -20,10 +20,11 @@ extension SwiftPMBuildDescriber {
         let app = products[0]
         let extensions = Array(products.dropFirst())
 
-        let xtoolDir = root.appendingPathComponent("xtool", isDirectory: true)
-        let projectDir = xtoolDir.appendingPathComponent(".xtool-tmp", isDirectory: true)
+        let layout = ProjectLayout(project: root)
+        let projectDir = layout.scratch
         try? FileManager.default.removeItem(at: projectDir)
         try FileManager.default.createDirectory(at: projectDir, withIntermediateDirectories: true)
+        layout.updateBuildLink()
 
         let fromProjectToRoot = "../.."
 
@@ -39,7 +40,7 @@ extension SwiftPMBuildDescriber {
         var targets: [XCSchema.Target] = []
 
         for (index, product) in products.enumerated() {
-            let productDir = projectDir.appendingPathComponent(product.product, isDirectory: true)
+            let productDir = projectDir.appendingPathComponent(product.targetName, isDirectory: true)
             try FileManager.default.createDirectory(at: productDir, withIntermediateDirectories: true)
             try emptyText.write(to: productDir.appendingPathComponent("empty.c"))
 
@@ -53,7 +54,7 @@ extension SwiftPMBuildDescriber {
                 case .array(let value): .array(value)
                 }
             }
-            buildSettings["INFOPLIST_FILE"] = .string("\(product.product)/Info.plist")
+            buildSettings["INFOPLIST_FILE"] = .string("\(product.targetName)/Info.plist")
             buildSettings["LD_RUNPATH_SEARCH_PATHS[sdk=iphone*]"] = .array(["$(inherited)", "@executable_path/Frameworks"])
             buildSettings["LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]"] = .array(["$(inherited)", "@executable_path/../Frameworks"])
             if product.isExtension {
@@ -104,7 +105,7 @@ extension SwiftPMBuildDescriber {
             groups.append(.group(.init(
                 objectID: nil,
                 name: product.product,
-                path: try .init(base: .group, path: product.product),
+                path: try .init(base: .group, path: product.targetName),
                 includeInIndex: nil,
                 children: [.fileReference(source), .fileReference(info)] + resources,
             )))
@@ -236,10 +237,10 @@ extension SwiftPMBuildDescriber {
         try XcodeScheme(name: app.targetName, buildTargets: [appReference], runnable: appReference)
             .write(in: project.url, shared: true)
 
-        let workspaceURL = xtoolDir.appending(path: "\(app.product).xcworkspace")
+        let workspaceURL = layout.output.appending(path: "\(app.product).xcworkspace")
         let workspace = XcodeWorkspace(children: [
             .file(XcodeWorkspace.Location(base: .container, path: "..")),
-            .file(XcodeWorkspace.Location(base: .group, path: ".xtool-tmp/\(projectURL.lastPathComponent)"))
+            .file(XcodeWorkspace.Location(base: .group, path: "\(projectDir.lastPathComponent)/\(projectURL.lastPathComponent)"))
         ], url: workspaceURL)
         try workspace.write()
         return ProjectBuildResult(url: workspaceURL, bundleID: app.bundleID)
